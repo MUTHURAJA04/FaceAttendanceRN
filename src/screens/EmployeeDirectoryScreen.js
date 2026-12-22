@@ -1,6 +1,8 @@
-import React, { memo, useCallback, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AdminPinModal from '../components/AdminPinModal';
 import { useKiosk } from '../context/KioskContext';
 
 const FILTER_TABS = [
@@ -53,10 +55,27 @@ const EmployeeRow = memo(function EmployeeRow({ item, onSelect }) {
 
 export default function EmployeeDirectoryScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-  const { employees, syncAll } = useKiosk();
+  const isFocused = useIsFocused();
+  const { employees, adminPin, syncAll } = useKiosk();
 
+  const [unlocked, setUnlocked] = useState(false);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState('ALL');
+
+  useEffect(() => {
+    if (!isFocused) {
+      setUnlocked(false);
+    }
+  }, [isFocused]);
+
+  const handlePinCancel = useCallback(() => {
+    setUnlocked(false);
+    navigation.navigate('Recognize');
+  }, [navigation]);
+
+  const handlePinSuccess = useCallback(() => {
+    setUnlocked(true);
+  }, []);
 
   const counts = useMemo(() => {
     const enrolled = employees.filter(e => Array.isArray(e.face_embedding) && e.face_embedding.length === 512).length;
@@ -97,6 +116,12 @@ export default function EmployeeDirectoryScreen({ navigation }) {
 
   return (
     <View className="flex-1 bg-[#111318]" style={{ paddingTop: insets.top }}>
+      {!unlocked ? (
+        <View className="flex-1 items-center justify-center px-6">
+          <Text className="text-[#94A3B8] text-sm">Admin PIN required to view Employee Directory</Text>
+        </View>
+      ) : (
+        <>
       {/* Header */}
       <View className="px-5 pt-4 pb-3 flex-row items-center border-b border-[#1E293B]">
         <TouchableOpacity
@@ -148,11 +173,25 @@ export default function EmployeeDirectoryScreen({ navigation }) {
         keyExtractor={keyExtractor}
         onRefresh={syncAll}
         refreshing={false}
+        initialNumToRender={15}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        removeClippedSubviews
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 + insets.bottom }}
         renderItem={renderItem}
         ListEmptyComponent={
           <Text className="text-[#64748B] text-center mt-10 text-sm">No matching employees</Text>
         }
+      />
+        </>
+      )}
+
+      <AdminPinModal
+        visible={isFocused && !unlocked}
+        expectedPin={adminPin}
+        onCancel={handlePinCancel}
+        onSuccess={handlePinSuccess}
       />
     </View>
   );

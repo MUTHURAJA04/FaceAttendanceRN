@@ -34,23 +34,27 @@ export function KioskProvider({ children }) {
       setEnrolledCount(cachedActive);
     }
 
-    // 2. Fetch fresh staff from Supabase
-    try {
-      setSyncStatus('Connecting to Supabase cloud...');
-      const remote = await fetchEmployees();
+    // 2. Fetch fresh staff, PIN, and sync offline queue in parallel
+    setSyncStatus('Connecting to Supabase cloud...');
+    const [empRes, pinRes] = await Promise.allSettled([
+      fetchEmployees(),
+      fetchAdminPin(),
+      syncOfflineQueue().then(() => refreshQueueCount()),
+    ]);
+
+    if (empRes.status === 'fulfilled') {
+      const remote = empRes.value;
       setEmployees(remote);
       const count = await FaceScannerEngine.loadEmployees(remote);
       setEnrolledCount(count);
       setSyncStatus(`Cloud Synced: ${count} staff vectors active`);
-    } catch (e) {
+    } else {
       setSyncStatus(`Offline Gallery Active (${cached.length} cached)`);
     }
 
-    // 3. Sync PIN & offline queue
-    const pin = await fetchAdminPin();
-    setAdminPin(pin);
-    await syncOfflineQueue();
-    await refreshQueueCount();
+    if (pinRes.status === 'fulfilled' && pinRes.value) {
+      setAdminPin(pinRes.value);
+    }
   }, [refreshQueueCount]);
 
   useEffect(() => {

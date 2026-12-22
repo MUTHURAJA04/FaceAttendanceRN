@@ -14,6 +14,8 @@ import SplashScreen from '../screens/SplashScreen';
 import LoginScreen from '../screens/LoginScreen';
 import RecognizeScreen from '../screens/RecognizeScreen';
 import EmployeeDirectoryScreen from '../screens/EmployeeDirectoryScreen';
+import InventoryManagementScreen from '../screens/InventoryManagementScreen';
+import CashScreen from '../screens/CashScreen';
 import RegisterScreen from '../screens/RegisterScreen';
 import OfflineQueueScreen from '../screens/OfflineQueueScreen';
 import SettingsScreen from '../screens/SettingsScreen';
@@ -106,9 +108,61 @@ function CustomDrawerContent(props) {
   );
 }
 
-function MainDrawer() {
+function NoModuleAccessScreen({ navigation }) {
+  const { signOut } = useAuth();
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+    } finally {
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#111318', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+      <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: 8 }}>
+        No Mobile Modules Enabled
+      </Text>
+      <Text style={{ color: '#94A3B8', fontSize: 13, textAlign: 'center', marginBottom: 20 }}>
+        Your account does not have Face Attendance or Inventory Management access. Please contact your administrator.
+      </Text>
+      <TouchableOpacity
+        onPress={handleSignOut}
+        style={{ backgroundColor: '#EF4444', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 20 }}
+      >
+        <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>Sign Out</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function MainDrawer({ navigation }) {
+  const { user, isLoaded } = useAuth();
+  if (!isLoaded || !user) {
+    return <View style={{ flex: 1, backgroundColor: '#111318' }} />;
+  }
+  const access = user?.publicMetadata?.access || { attendance: false, inventory: false, cash: false };
+  const canAttendance = access.attendance === true;
+  const canInventory = access.inventory === true;
+  const canCash = access.cash === true;
+
+  if (!canAttendance && !canInventory && !canCash) {
+    return <NoModuleAccessScreen navigation={navigation} />;
+  }
+
+  const initialRouteName = canAttendance
+    ? 'Recognize'
+    : canInventory
+      ? 'InventoryManagement'
+      : 'Cash';
+
   return (
     <Drawer.Navigator
+      key={`${canAttendance}-${canInventory}-${canCash}`}
+      initialRouteName={initialRouteName}
       drawerContent={props => <CustomDrawerContent {...props} />}
       screenOptions={{
         headerShown: false,
@@ -117,21 +171,41 @@ function MainDrawer() {
         drawerInactiveTintColor: '#94A3B8',
       }}
     >
-      <Drawer.Screen
-        name="Recognize"
-        component={RecognizeScreen}
-        options={{ title: 'Face Attendance', swipeEnabled: false }}
-      />
-      <Drawer.Screen
-        name="EmployeeDirectory"
-        component={EmployeeDirectoryScreen}
-        options={{ title: 'Employee Directory' }}
-      />
-      <Drawer.Screen
-        name="OfflineQueue"
-        component={OfflineQueueScreen}
-        options={{ title: 'Sync & Offline Queue' }}
-      />
+      {canAttendance && (
+        <>
+          <Drawer.Screen
+            name="Recognize"
+            component={RecognizeScreen}
+            options={{ title: 'Face Attendance' }}
+          />
+          <Drawer.Screen
+            name="EmployeeDirectory"
+            component={EmployeeDirectoryScreen}
+            options={{ title: 'Employee Directory' }}
+          />
+        </>
+      )}
+      {canInventory && (
+        <Drawer.Screen
+          name="InventoryManagement"
+          component={InventoryManagementScreen}
+          options={{ title: 'Inventory Management' }}
+        />
+      )}
+      {canCash && (
+        <Drawer.Screen
+          name="Cash"
+          component={CashScreen}
+          options={{ title: 'Cash Management' }}
+        />
+      )}
+      {canAttendance && (
+        <Drawer.Screen
+          name="OfflineQueue"
+          component={OfflineQueueScreen}
+          options={{ title: 'Sync & Offline Queue' }}
+        />
+      )}
       <Drawer.Screen
         name="Settings"
         component={SettingsScreen}

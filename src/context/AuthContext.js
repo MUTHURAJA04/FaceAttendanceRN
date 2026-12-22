@@ -1,11 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
-  completeGoogleOAuthCallback,
-  refreshClerkToken,
-  restoreClerkSession,
-  signOutClerk,
-  startGoogleOAuth,
-} from '../services/clerkAuth';
+  completeLogtoCallback,
+  refreshLogtoToken,
+  restoreLogtoSession,
+  signOutLogto,
+  startLogtoSignIn,
+} from '../services/logtoAuth';
 
 const AuthContext = createContext(null);
 
@@ -14,17 +14,17 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
 
   useEffect(() => {
-    restoreClerkSession()
+    restoreLogtoSession()
       .then(s => setSession(s))
       .finally(() => setIsLoaded(true));
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
-    await startGoogleOAuth();
+  const signInWithLogto = useCallback(async () => {
+    await startLogtoSignIn();
   }, []);
 
   const handleOAuthCallback = useCallback(async url => {
-    const s = await completeGoogleOAuthCallback(url);
+    const s = await completeLogtoCallback(url);
     if (s) {
       setSession(s);
     }
@@ -32,12 +32,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await signOutClerk();
+    await signOutLogto();
     setSession(null);
   }, []);
 
   const getToken = useCallback(async () => {
-    return refreshClerkToken();
+    return refreshLogtoToken();
   }, []);
 
   return (
@@ -46,7 +46,7 @@ export function AuthProvider({ children }) {
         isLoaded,
         isSignedIn: Boolean(session?.user),
         user: session?.user || null,
-        signInWithGoogle,
+        signInWithLogto,
         handleOAuthCallback,
         signOut,
         getToken,

@@ -3,7 +3,6 @@ import { PermissionsAndroid, Platform, Text, TouchableOpacity, Vibration, View }
 import { useIsFocused } from '@react-navigation/native';
 import { useDrawerStatus } from '@react-navigation/drawer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import AdminPinModal from '../components/AdminPinModal';
 import PunchSuccessModal from '../components/PunchSuccessModal';
 import ScannerOverlay from '../components/ScannerOverlay';
 import { useKiosk } from '../context/KioskContext';
@@ -14,7 +13,7 @@ export default function RecognizeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const drawerStatus = useDrawerStatus();
-  const { enrolledCount, adminPin, refreshQueueCount } = useKiosk();
+  const { enrolledCount, refreshQueueCount } = useKiosk();
 
   const [hasPermission, setHasPermission] = useState(false);
   const [lowLight, setLowLight] = useState(false);
@@ -22,7 +21,6 @@ export default function RecognizeScreen({ navigation }) {
   const [statusTone, setStatusTone] = useState('default'); // default | success | error
   const [modalVisible, setModalVisible] = useState(false);
   const [punchData, setPunchData] = useState(null);
-  const [pinVisible, setPinVisible] = useState(false);
 
   const resetTimerRef = useRef(null);
   const isPunchingRef = useRef(false);
@@ -138,8 +136,8 @@ export default function RecognizeScreen({ navigation }) {
   );
 
   const handleOpenDrawer = useCallback(() => {
-    setPinVisible(true);
-  }, []);
+    navigation.openDrawer();
+  }, [navigation]);
 
   const handleToggleLowLight = useCallback(() => {
     setLowLight(v => !v);
@@ -151,16 +149,7 @@ export default function RecognizeScreen({ navigation }) {
     resetPanel();
   }, [resetPanel]);
 
-  const handlePinCancel = useCallback(() => {
-    setPinVisible(false);
-  }, []);
-
-  const handlePinSuccess = useCallback(() => {
-    setPinVisible(false);
-    navigation.openDrawer();
-  }, [navigation]);
-
-  const isScannerPaused = !isFocused || drawerStatus === 'open' || modalVisible || pinVisible;
+  const isScannerPaused = !isFocused || drawerStatus === 'open' || modalVisible;
   const overlayBottomOffset = useMemo(() => 72 + insets.bottom, [insets.bottom]);
 
   const panelBg =
@@ -232,13 +221,6 @@ export default function RecognizeScreen({ navigation }) {
         visible={modalVisible}
         data={punchData}
         onClose={handleModalClose}
-      />
-
-      <AdminPinModal
-        visible={pinVisible}
-        expectedPin={adminPin}
-        onCancel={handlePinCancel}
-        onSuccess={handlePinSuccess}
       />
     </View>
   );
