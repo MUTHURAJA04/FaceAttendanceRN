@@ -305,7 +305,10 @@ export async function fetchIndentTransactions({ brandIds = [], outletIds = [], w
   }
 
   if (txnRes.error) throw txnRes.error;
-  const txns = txnRes.data || [];
+  const brandSet = new Set(cleanBrandIds);
+  const txns = (txnRes.data || []).filter(
+    db => brandSet.size === 0 || !db.brand_id || brandSet.has(db.brand_id),
+  );
   const txnIds = txns.map(t => t.id).filter(Boolean);
 
   let itemRows = [];

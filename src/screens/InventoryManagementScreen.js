@@ -356,7 +356,7 @@ export default function InventoryManagementScreen({ navigation }) {
       const pool = allBrandOutlets.length > 0 ? allBrandOutlets : outlets;
       const src = pool.find(o => o.id === sourceId);
       const sameBrand = pool.filter(
-        o => o.id !== sourceId && (!src?.brand_id || o.brand_id === src.brand_id),
+        o => o.id !== sourceId && Boolean(src?.brand_id) && o.brand_id === src?.brand_id,
       );
       const transferToIds = String(src?.transfer_to_outlet_id || '')
         .split(',')
