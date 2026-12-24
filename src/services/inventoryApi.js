@@ -49,8 +49,8 @@ export async function fetchBrandsAndOutlets({
     ? assignedOutletIds.filter(Boolean)
     : [];
 
-  // Fallback: read staff.allowed_brand_ids / allowed_outlet_ids if Logto custom_data doesn't carry them yet
-  if (explicitBrandIds.length === 0 && explicitOutletIds.length === 0 && (staffId || phone || email)) {
+  // Always check live staff.allowed_brand_ids / allowed_outlet_ids from Supabase so web edits apply immediately
+  if (staffId || phone || email) {
     let staffRow = null;
     if (staffId) {
       const { data } = await inventorySupabase
@@ -82,12 +82,12 @@ export async function fetchBrandsAndOutlets({
       staffRow = data;
     }
     if (staffRow) {
-      if (Array.isArray(staffRow.allowed_brand_ids)) {
+      if (Array.isArray(staffRow.allowed_brand_ids) && staffRow.allowed_brand_ids.length > 0) {
         explicitBrandIds = staffRow.allowed_brand_ids.filter(Boolean);
       }
       if (Array.isArray(staffRow.allowed_outlet_ids) && staffRow.allowed_outlet_ids.length > 0) {
         explicitOutletIds = staffRow.allowed_outlet_ids.filter(Boolean);
-      } else if (staffRow.outlet_id) {
+      } else if (staffRow.outlet_id && explicitOutletIds.length === 0) {
         explicitOutletIds = [staffRow.outlet_id];
       }
     }
@@ -228,21 +228,17 @@ export async function fetchInventoryItems({ brandIds = [], outletIds = [] } = {}
 
   const brandSet = new Set((brandIds || []).filter(Boolean));
   const outletSet = new Set((outletIds || []).filter(Boolean));
-  const hasScope = brandSet.size > 0 || outletSet.size > 0;
 
-  const scoped = hasScope
-    ? (data || []).filter(
-        db =>
-          (db.brand_id && brandSet.has(db.brand_id)) ||
-          (db.outlet_id && outletSet.has(db.outlet_id)) ||
-          (!db.brand_id && !db.outlet_id),
-      )
-    : data || [];
+  const scoped =
+    outletSet.size > 0
+      ? (data || []).filter(db => db.outlet_id && outletSet.has(db.outlet_id))
+      : brandSet.size > 0
+        ? (data || []).filter(db => db.brand_id && brandSet.has(db.brand_id))
+        : data || [];
 
-  const finalRows = scoped.length > 0 ? scoped : data || [];
   const seenNames = new Set();
 
-  return finalRows
+  return scoped
     .map(db => {
       const pkgSize = db.package_size || '1';
       const unit = db.unit || 'kg';
@@ -258,8 +254,9 @@ export async function fetchInventoryItems({ brandIds = [], outletIds = [] } = {}
       };
     })
     .filter(item => {
-      const key = item.productName.trim().toLowerCase();
-      if (!key) return true;
+      const nameKey = item.productName.trim().toLowerCase();
+      if (!nameKey) return true;
+      const key = `${item.outletId || 'global'}::${nameKey}`;
       if (seenNames.has(key)) return false;
       seenNames.add(key);
       return true;
@@ -306,9 +303,18 @@ export async function fetchIndentTransactions({ brandIds = [], outletIds = [], w
 
   if (txnRes.error) throw txnRes.error;
   const brandSet = new Set(cleanBrandIds);
-  const txns = (txnRes.data || []).filter(
-    db => brandSet.size === 0 || !db.brand_id || brandSet.has(db.brand_id),
-  );
+  const outletSet = new Set(cleanOutletIds);
+  const warehouseSet = new Set(cleanWarehouseBrands);
+  const txns = (txnRes.data || []).filter(db => {
+    if (brandSet.size > 0 && db.brand_id && !brandSet.has(db.brand_id)) return false;
+    if (outletSet.size === 0) return true;
+    if (outletSet.has(db.outlet_id) || (db.target_outlet_id && outletSet.has(db.target_outlet_id))) {
+      return true;
+    }
+    // Legacy fallback for indents without target_outlet_id
+    if (!db.target_outlet_id && warehouseSet.has(db.brand_id)) return true;
+    return false;
+  });
   const txnIds = txns.map(t => t.id).filter(Boolean);
 
   let itemRows = [];
